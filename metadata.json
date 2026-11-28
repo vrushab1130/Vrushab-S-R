@@ -1,0 +1,6 @@
+{
+  "name": "TRAVELGURU AI",
+  "description": "Your Journey. Your Budget. Your Adventure. Full-stack AI travel management platform by Team GEOPBYTE.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

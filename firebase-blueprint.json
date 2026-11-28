@@ -1,0 +1,556 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user travel profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "homeCity": { "type": "string", "maxLength": 120 },
+        "preferredCurrency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "travelStyle": { "type": "string", "enum": ["balanced", "luxury", "backpacker", "adventure", "cultural"] },
+        "dietaryNotes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "preferredCurrency", "travelStyle", "createdAt", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Planned or saved user trip with day-wise itinerary.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "origin": { "type": "string", "maxLength": 120 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "endingLocation": { "type": "string", "maxLength": 120 },
+        "resolvedDestination": { "type": "string", "maxLength": 160 },
+        "correctionNote": { "type": "string", "maxLength": 240 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "travelers": { "type": "integer" },
+        "budget": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "status": { "type": "string", "enum": ["upcoming", "draft", "completed"] },
+        "travelCategory": { "type": "string", "maxLength": 40 },
+        "transportationPreference": { "type": "string", "maxLength": 60 },
+        "interests": { "type": "array" },
+        "days": { "type": "array" },
+        "tripSummary": { "type": "string", "maxLength": 600 },
+        "destinationOverview": { "type": "string", "maxLength": 600 },
+        "accommodationSummary": { "type": "string", "maxLength": 600 },
+        "transportSummary": { "type": "string", "maxLength": 600 },
+        "transportationRecommendations": { "type": "array" },
+        "accommodationSuggestions": { "type": "array" },
+        "travelTips": { "type": "array" },
+        "budgetBreakdown": { "type": "object" },
+        "isOfflineCached": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "origin", "destination", "startDate", "endDate", "travelers", "budget", "currency", "status", "interests", "days", "isOfflineCached", "createdAt", "updatedAt"]
+    },
+    "ExpenseGroup": {
+      "title": "ExpenseGroup",
+      "description": "Group expense splitting ledger owned by a user and shared with authorized group members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string", "maxLength": 140 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "linkedTripId": { "type": "string", "maxLength": 128 },
+        "linkedTripTitle": { "type": "string", "maxLength": 160 },
+        "estimatedBudget": { "type": "number" },
+        "inviteCode": { "type": "string", "maxLength": 32 },
+        "members": { "type": "array" },
+        "expenses": { "type": "array" },
+        "settlements": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "currency", "members", "expenses", "createdAt", "updatedAt"]
+    },
+    "SavedDestination": {
+      "title": "SavedDestination",
+      "description": "Bookmarked destination in user's travel vault.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "destinationSlug": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 120 },
+        "country": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "destinationSlug", "name", "country", "createdAt"]
+    },
+    "TrustedContact": {
+      "title": "TrustedContact",
+      "description": "User's emergency trusted contact.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "relationship": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "relationship", "phone", "createdAt"]
+    },
+    "PartnerRequest": {
+      "title": "PartnerRequest",
+      "description": "Travel companion connection request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partnerProfileId": { "type": "string", "maxLength": 80 },
+        "partnerName": { "type": "string", "maxLength": 120 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 360 },
+        "status": { "type": "string", "enum": ["pending", "withdrawn"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "partnerProfileId", "partnerName", "destination", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin-published travel advisory or platform notice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "severity": { "type": "string", "enum": ["info", "advisory", "alert"] },
+        "body": { "type": "string", "maxLength": 1000 },
+        "authorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "destination", "severity", "body", "authorUid", "createdAt", "updatedAt"]
+    },
+    "SavedExpenseBudget": {
+      "title": "SavedExpenseBudget",
+      "description": "User-saved Smart Expense Predictor budget with 7 categories and custom line items.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "origin": { "type": "string", "maxLength": 120 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "days": { "type": "integer" },
+        "travelers": { "type": "integer" },
+        "rooms": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "availableBudget": { "type": "number" },
+        "categories": { "type": "object" },
+        "customExpenses": { "type": "array" },
+        "importedTripId": { "type": "string", "maxLength": 128 },
+        "importedTripTitle": { "type": "string", "maxLength": 160 },
+        "totalEstimatedCost": { "type": "number" },
+        "perPersonCost": { "type": "number" },
+        "utilizationPercent": { "type": "number" },
+        "estimationSource": { "type": "string", "enum": ["manual", "ai", "imported", "hybrid"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "origin",
+        "destination",
+        "days",
+        "travelers",
+        "rooms",
+        "currency",
+        "availableBudget",
+        "categories",
+        "customExpenses",
+        "totalEstimatedCost",
+        "perPersonCost",
+        "utilizationPercent",
+        "estimationSource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupMemberRecord": {
+      "title": "GroupMemberRecord",
+      "description": "Member belonging to an expense splitting group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "groupId", "ownerId", "name", "role", "createdAt", "updatedAt"]
+    },
+    "GroupExpenseRecord": {
+      "title": "GroupExpenseRecord",
+      "description": "Shared expense ledger record inside a travel group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 32 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "paidById": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "splitMode": { "type": "string", "enum": ["equal", "custom", "percentage"] },
+        "participantIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "groupId", "ownerId", "title", "category", "amount", "currency", "paidById", "date", "splitMode", "participantIds", "createdAt", "updatedAt"]
+    },
+    "GroupSettlementRecord": {
+      "title": "GroupSettlementRecord",
+      "description": "Confirmed settlement payment recorded between group members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromId": { "type": "string", "maxLength": 128 },
+        "fromName": { "type": "string", "maxLength": 80 },
+        "toId": { "type": "string", "maxLength": 128 },
+        "toName": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "paidDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "groupId", "ownerId", "fromId", "fromName", "toId", "toName", "amount", "currency", "status", "paidDate", "createdAt"]
+    },
+    "GroupInvitationRecord": {
+      "title": "GroupInvitationRecord",
+      "description": "Shareable invitation code/link for joining a travel group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupName": { "type": "string", "maxLength": 140 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "code": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "groupId", "ownerId", "groupName", "destination", "currency", "code", "status", "createdAt", "updatedAt"]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "Saved AI Tourist Assistant conversation threads and contextual travel history owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "destinationContext": { "type": "string", "maxLength": 160 },
+        "linkedTripId": { "type": "string", "maxLength": 128 },
+        "language": { "type": "string", "enum": ["English", "Kannada", "Hindi", "Tamil", "Telugu"] },
+        "messages": { "type": "array" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "destinationContext", "language", "messages", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "SavedBookingOption": {
+      "title": "SavedBookingOption",
+      "description": "Bookmarked booking recommendation or official external booking link saved by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["flights", "hotels", "trains", "buses", "activities", "local_transport"] },
+        "providerName": { "type": "string", "maxLength": 120 },
+        "optionName": { "type": "string", "maxLength": 160 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "origin": { "type": "string", "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 500 },
+        "travelInfo": { "type": "string", "maxLength": 300 },
+        "estimatedCostNote": { "type": "string", "maxLength": 160 },
+        "bookingUrl": { "type": "string", "maxLength": 500 },
+        "sourceType": { "type": "string", "enum": ["recommendation", "external_search"] },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "savedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "category", "providerName", "optionName", "destination", "details", "travelInfo", "bookingUrl", "sourceType", "currency", "savedAtIso", "createdAt"]
+    },
+    "BookingSearchHistoryEntry": {
+      "title": "BookingSearchHistoryEntry",
+      "description": "Booking assistance search query history stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["flights", "hotels", "trains", "buses", "activities", "local_transport"] },
+        "origin": { "type": "string", "maxLength": 120 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "departureDate": { "type": "string", "maxLength": 32 },
+        "returnDate": { "type": "string", "maxLength": 32 },
+        "checkInDate": { "type": "string", "maxLength": 32 },
+        "checkOutDate": { "type": "string", "maxLength": 32 },
+        "preferredDate": { "type": "string", "maxLength": 32 },
+        "travelers": { "type": "integer" },
+        "rooms": { "type": "integer" },
+        "travelClass": { "type": "string", "maxLength": 80 },
+        "activityCategory": { "type": "string", "maxLength": 80 },
+        "budgetMax": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "linkedTripTitle": { "type": "string", "maxLength": 160 },
+        "searchedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "category", "destination", "travelers", "budgetMax", "currency", "searchedAtIso", "createdAt"]
+    },
+    "TravelPartnerProfile": {
+      "title": "TravelPartnerProfile",
+      "description": "Publicly discoverable travel partner preferences profile without private account PII (email/phone).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 400 },
+        "age": { "type": "integer" },
+        "homeCity": { "type": "string", "maxLength": 120 },
+        "preferredDestinations": { "type": "array" },
+        "travelInterests": { "type": "array" },
+        "preferredTravelStyle": { "type": "string", "enum": ["balanced", "luxury", "backpacker", "adventure", "cultural"] },
+        "budgetMin": { "type": "number" },
+        "budgetMax": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "INR", "JPY", "GBP"] },
+        "preferredStartDate": { "type": "string", "maxLength": 32 },
+        "preferredEndDate": { "type": "string", "maxLength": 32 },
+        "preferredGroupSize": { "type": "string", "enum": ["Solo Companion (2 total)", "Small Group (3-4)", "Medium Group (5-8)", "Flexible"] },
+        "languagesSpoken": { "type": "array" },
+        "shortBio": { "type": "string", "maxLength": 600 },
+        "isDiscoverable": { "type": "boolean" },
+        "isVerifiedProfile": { "type": "boolean" },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "displayName", "homeCity", "preferredDestinations", "travelInterests", "preferredTravelStyle", "budgetMin", "budgetMax", "currency", "preferredGroupSize", "languagesSpoken", "shortBio", "isDiscoverable", "isVerifiedProfile", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "PartnerConnection": {
+      "title": "PartnerConnection",
+      "description": "Two-way travel partner connection request between two authenticated users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantUids": { "type": "array" },
+        "senderUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderHomeCity": { "type": "string", "maxLength": 120 },
+        "senderPhotoUrl": { "type": "string", "maxLength": 400 },
+        "recipientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "recipientHomeCity": { "type": "string", "maxLength": 120 },
+        "recipientPhotoUrl": { "type": "string", "maxLength": 400 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "introMessage": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "cancelled"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "participantUids", "senderUid", "senderName", "recipientUid", "recipientName", "destination", "status", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "TravelPartnerGroup": {
+      "title": "TravelPartnerGroup",
+      "description": "Companion travel group with maxGroupSize enforcement and member invitations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "maxLength": 120 },
+        "groupName": { "type": "string", "maxLength": 140 },
+        "destination": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "maxGroupSize": { "type": "integer" },
+        "description": { "type": "string", "maxLength": 600 },
+        "memberUids": { "type": "array" },
+        "invitedUids": { "type": "array" },
+        "members": { "type": "array" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorUid", "creatorName", "groupName", "destination", "startDate", "endDate", "maxGroupSize", "description", "memberUids", "invitedUids", "members", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "PartnerChatThread": {
+      "title": "PartnerChatThread",
+      "description": "Real-time partner chat thread gated by an accepted PartnerConnection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "connectionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantUids": { "type": "array" },
+        "participantNames": { "type": "object" },
+        "lastMessageText": { "type": "string", "maxLength": 300 },
+        "lastMessageAtIso": { "type": "string", "maxLength": 40 },
+        "lastMessageSenderUid": { "type": "string", "maxLength": 128 },
+        "lastReadAtByUid": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "connectionId", "participantUids", "participantNames", "lastMessageText", "lastMessageAtIso", "lastMessageSenderUid", "lastReadAtByUid", "createdAt", "updatedAt"]
+    },
+    "PartnerChatMessage": {
+      "title": "PartnerChatMessage",
+      "description": "Individual message inside an accepted partner chat thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "connectionId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantUids": { "type": "array" },
+        "senderUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 1200 },
+        "sentAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "threadId", "connectionId", "participantUids", "senderUid", "senderName", "text", "sentAtIso", "createdAt"]
+    },
+    "PartnerSafetyAction": {
+      "title": "PartnerSafetyAction",
+      "description": "User-initiated block or report action for partner safety.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "maxLength": 120 },
+        "actionType": { "type": "string", "enum": ["block", "report"] },
+        "reason": { "type": "string", "maxLength": 160 },
+        "details": { "type": "string", "maxLength": 600 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "targetUid", "targetName", "actionType", "reason", "createdAtIso", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user travel preferences and PII, strictly owner/admin accessible."
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "User trips and AI-generated day-wise itineraries."
+    },
+    "/expenseGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/ExpenseGroup" },
+      "description": "Group expense splitter ledgers owned by authenticated users."
+    },
+    "/groupMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMemberRecord" },
+      "description": "Group member records authorized by parent group."
+    },
+    "/groupExpenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/GroupExpenseRecord" },
+      "description": "Group shared expense items authorized by parent group."
+    },
+    "/groupSettlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/GroupSettlementRecord" },
+      "description": "Confirmed settlement payments authorized by parent group."
+    },
+    "/groupInvitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/GroupInvitationRecord" },
+      "description": "Shareable group invitation codes managed by group owners."
+    },
+    "/savedDestinations/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedDestination" },
+      "description": "Saved destinations per user."
+    },
+    "/trustedContacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "Emergency trusted contacts per user."
+    },
+    "/partnerRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PartnerRequest" },
+      "description": "Travel partner match requests initiated by a user."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Travel advisories published by verified admins."
+    },
+    "/savedBudgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/SavedExpenseBudget" },
+      "description": "Saved Smart Expense Predictor budgets owned by authenticated users."
+    },
+    "/chatConversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "Saved AI Tourist Assistant chat sessions owned by authenticated users."
+    },
+    "/savedBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/SavedBookingOption" },
+      "description": "Saved booking options and official external booking links owned by authenticated users."
+    },
+    "/bookingSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/BookingSearchHistoryEntry" },
+      "description": "Booking assistance search history owned by authenticated users."
+    },
+    "/travelPartnerProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/TravelPartnerProfile" },
+      "description": "Discoverable travel partner profiles isolated from private account PII."
+    },
+    "/partnerConnections/{connectionId}": {
+      "schema": { "$ref": "#/entities/PartnerConnection" },
+      "description": "Two-way travel partner connection requests between authenticated users."
+    },
+    "/travelGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/TravelPartnerGroup" },
+      "description": "Travel companion groups with maxGroupSize capacity enforcement."
+    },
+    "/partnerThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/PartnerChatThread" },
+      "description": "Real-time partner chat threads gated by accepted connections."
+    },
+    "/partnerMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/PartnerChatMessage" },
+      "description": "Real-time partner chat messages gated by accepted connections."
+    },
+    "/partnerSafetyActions/{actionId}": {
+      "schema": { "$ref": "#/entities/PartnerSafetyAction" },
+      "description": "User-scoped partner block and safety report records."
+    }
+  }
+}

@@ -1,0 +1,911 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'vrushab1130@gmail.com'
+      );
+    }
+
+    function isValidCurrency(c) {
+      return c in ['USD', 'EUR', 'INR', 'JPY', 'GBP'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'preferredCurrency', 'travelStyle', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'homeCity', 'preferredCurrency', 'travelStyle', 'dietaryNotes', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && (!('homeCity' in data) || (data.homeCity is string && data.homeCity.size() <= 120))
+        && isValidCurrency(data.preferredCurrency)
+        && data.travelStyle in ['balanced', 'luxury', 'backpacker', 'adventure', 'cultural']
+        && (!('dietaryNotes' in data) || (data.dietaryNotes is string && data.dietaryNotes.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrip(data, tripId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'origin', 'destination', 'startDate', 'endDate', 'travelers', 'budget', 'currency', 'status', 'interests', 'days', 'isOfflineCached', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'origin', 'destination', 'endingLocation', 'resolvedDestination', 'correctionNote', 'startDate', 'endDate', 'travelers', 'budget', 'currency', 'status', 'travelCategory', 'transportationPreference', 'interests', 'days', 'tripSummary', 'destinationOverview', 'accommodationSummary', 'transportSummary', 'transportationRecommendations', 'accommodationSuggestions', 'travelTips', 'budgetBreakdown', 'isOfflineCached', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == tripId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.origin is string && data.origin.size() >= 1 && data.origin.size() <= 120
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('endingLocation' in data) || (data.endingLocation is string && data.endingLocation.size() <= 120))
+        && (!('resolvedDestination' in data) || (data.resolvedDestination is string && data.resolvedDestination.size() <= 160))
+        && (!('correctionNote' in data) || (data.correctionNote is string && data.correctionNote.size() <= 240))
+        && data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 32
+        && data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 32
+        && data.travelers is int && data.travelers >= 1 && data.travelers <= 50
+        && (data.budget is int || data.budget is float) && data.budget >= 0 && data.budget <= 10000000
+        && isValidCurrency(data.currency)
+        && data.status in ['upcoming', 'draft', 'completed']
+        && (!('travelCategory' in data) || (data.travelCategory is string && data.travelCategory.size() <= 40))
+        && (!('transportationPreference' in data) || (data.transportationPreference is string && data.transportationPreference.size() <= 60))
+        && data.interests is list && data.interests.size() <= 15 && (data.interests.size() == 0 || data.interests[0] is string)
+        && data.days is list && data.days.size() <= 30 && (data.days.size() == 0 || data.days[0] is map)
+        && (!('tripSummary' in data) || (data.tripSummary is string && data.tripSummary.size() <= 600))
+        && (!('destinationOverview' in data) || (data.destinationOverview is string && data.destinationOverview.size() <= 600))
+        && (!('accommodationSummary' in data) || (data.accommodationSummary is string && data.accommodationSummary.size() <= 600))
+        && (!('transportSummary' in data) || (data.transportSummary is string && data.transportSummary.size() <= 600))
+        && (!('transportationRecommendations' in data) || (data.transportationRecommendations is list && data.transportationRecommendations.size() <= 10))
+        && (!('accommodationSuggestions' in data) || (data.accommodationSuggestions is list && data.accommodationSuggestions.size() <= 10))
+        && (!('travelTips' in data) || (data.travelTips is list && data.travelTips.size() <= 10))
+        && (!('budgetBreakdown' in data) || (data.budgetBreakdown is map && data.budgetBreakdown.keys().hasOnly(['transportation', 'accommodation', 'food', 'activities', 'miscellaneous', 'currency', 'totalEstimatedCost', 'perPersonEstimated', 'remainingBudget', 'availableBudget', 'totalEstimatedCostInr', 'perPersonEstimatedInr', 'remainingBudgetInr', 'utilizationPercent', 'availableBudgetInr', 'travelers', 'isEstimateOnly'])))
+        && data.isOfflineCached is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseGroup(data, groupId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'currency', 'members', 'expenses', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'memberUids', 'name', 'destination', 'startDate', 'endDate', 'currency', 'linkedTripId', 'linkedTripTitle', 'estimatedBudget', 'inviteCode', 'members', 'expenses', 'settlements', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == groupId && isValidId(data.id)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && (!('memberUids' in data) || (data.memberUids is list && data.memberUids.size() <= 20))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && (!('destination' in data) || (data.destination is string && data.destination.size() <= 120))
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32))
+        && isValidCurrency(data.currency)
+        && (!('linkedTripId' in data) || (data.linkedTripId is string && data.linkedTripId.size() <= 128))
+        && (!('linkedTripTitle' in data) || (data.linkedTripTitle is string && data.linkedTripTitle.size() <= 160))
+        && (!('estimatedBudget' in data) || ((data.estimatedBudget is int || data.estimatedBudget is float) && data.estimatedBudget >= 0 && data.estimatedBudget <= 100000000))
+        && (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 32))
+        && data.members is list && data.members.size() >= 1 && data.members.size() <= 20 && data.members[0] is map
+        && data.expenses is list && data.expenses.size() <= 100 && (data.expenses.size() == 0 || data.expenses[0] is map)
+        && (!('settlements' in data) || (data.settlements is list && data.settlements.size() <= 100 && (data.settlements.size() == 0 || data.settlements[0] is map)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isGroupAuthorized(groupId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/expenseGroups/$(groupId)) && (
+        get(/databases/$(database)/documents/expenseGroups/$(groupId)).data.ownerId == request.auth.uid ||
+        ('memberUids' in get(/databases/$(database)/documents/expenseGroups/$(groupId)).data && request.auth.uid in get(/databases/$(database)/documents/expenseGroups/$(groupId)).data.memberUids)
+      );
+    }
+
+    function isValidGroupMemberRecord(data, memberId) {
+      return data.keys().hasAll(['id', 'groupId', 'ownerId', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'ownerId', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == memberId && isValidId(data.id)
+        && data.groupId is string && isValidId(data.groupId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.role in ['owner', 'member']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupExpenseRecord(data, expenseId) {
+      return data.keys().hasAll(['id', 'groupId', 'ownerId', 'title', 'category', 'amount', 'currency', 'paidById', 'date', 'splitMode', 'participantIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'ownerId', 'title', 'category', 'amount', 'currency', 'paidById', 'date', 'splitMode', 'participantIds', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == expenseId && isValidId(data.id)
+        && data.groupId is string && isValidId(data.groupId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 32
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && isValidCurrency(data.currency)
+        && data.paidById is string && data.paidById.size() >= 1 && data.paidById.size() <= 128
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 32
+        && data.splitMode in ['equal', 'custom', 'percentage']
+        && data.participantIds is list && data.participantIds.size() >= 1 && data.participantIds.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupSettlementRecord(data, settlementId) {
+      return data.keys().hasAll(['id', 'groupId', 'ownerId', 'fromId', 'fromName', 'toId', 'toName', 'amount', 'currency', 'status', 'paidDate', 'createdAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'ownerId', 'fromId', 'fromName', 'toId', 'toName', 'amount', 'currency', 'status', 'paidDate', 'createdAt'])
+        && data.id is string && data.id == settlementId && isValidId(data.id)
+        && data.groupId is string && isValidId(data.groupId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.fromId is string && data.fromId.size() >= 1 && data.fromId.size() <= 128
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80
+        && data.toId is string && data.toId.size() >= 1 && data.toId.size() <= 128
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && isValidCurrency(data.currency)
+        && data.status in ['pending', 'completed']
+        && data.paidDate is string && data.paidDate.size() >= 4 && data.paidDate.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGroupInvitationRecord(data, inviteId) {
+      return data.keys().hasAll(['id', 'groupId', 'ownerId', 'groupName', 'destination', 'currency', 'code', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'ownerId', 'groupName', 'destination', 'currency', 'code', 'status', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == inviteId && isValidId(data.id)
+        && data.groupId is string && isValidId(data.groupId)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 140
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && isValidCurrency(data.currency)
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 32
+        && data.status in ['active', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedDestination(data, savedId) {
+      return data.keys().hasAll(['id', 'userId', 'destinationSlug', 'name', 'country', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'destinationSlug', 'name', 'country', 'notes', 'createdAt'])
+        && data.id is string && data.id == savedId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.destinationSlug is string && data.destinationSlug.size() >= 1 && data.destinationSlug.size() <= 80
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 100
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTrustedContact(data, contactId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'relationship', 'phone', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'relationship', 'phone', 'email', 'createdAt'])
+        && data.id is string && data.id == contactId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 60
+        && data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPartnerRequest(data, reqId) {
+      return data.keys().hasAll(['id', 'userId', 'partnerProfileId', 'partnerName', 'destination', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'partnerProfileId', 'partnerName', 'destination', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == reqId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.partnerProfileId is string && data.partnerProfileId.size() >= 1 && data.partnerProfileId.size() <= 80
+        && data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 120
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('message' in data) || (data.message is string && data.message.size() <= 360))
+        && data.status in ['pending', 'withdrawn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data, annId) {
+      return data.keys().hasAll(['id', 'title', 'destination', 'severity', 'body', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'destination', 'severity', 'body', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == annId && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && data.severity in ['info', 'advisory', 'alert']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedBudget(data, budgetId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'origin', 'destination', 'days', 'travelers', 'rooms', 'currency', 'availableBudget', 'categories', 'customExpenses', 'totalEstimatedCost', 'perPersonCost', 'utilizationPercent', 'estimationSource', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'origin', 'destination', 'startDate', 'endDate', 'days', 'travelers', 'rooms', 'currency', 'availableBudget', 'categories', 'customExpenses', 'importedTripId', 'importedTripTitle', 'totalEstimatedCost', 'perPersonCost', 'utilizationPercent', 'estimationSource', 'notes', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == budgetId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.origin is string && data.origin.size() <= 120
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 32))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 32))
+        && data.days is int && data.days >= 1 && data.days <= 60
+        && data.travelers is int && data.travelers >= 1 && data.travelers <= 50
+        && data.rooms is int && data.rooms >= 1 && data.rooms <= 50
+        && isValidCurrency(data.currency)
+        && (data.availableBudget is int || data.availableBudget is float) && data.availableBudget >= 0 && data.availableBudget <= 10000000
+        && data.categories is map
+        && data.categories.keys().hasAll(['transportation', 'accommodation', 'food', 'attractions', 'entertainment', 'shopping', 'misc'])
+        && data.categories.keys().hasOnly(['transportation', 'accommodation', 'food', 'attractions', 'entertainment', 'shopping', 'misc'])
+        && data.customExpenses is list && data.customExpenses.size() <= 100 && (data.customExpenses.size() == 0 || data.customExpenses[0] is map)
+        && (!('importedTripId' in data) || (data.importedTripId is string && data.importedTripId.size() <= 128))
+        && (!('importedTripTitle' in data) || (data.importedTripTitle is string && data.importedTripTitle.size() <= 160))
+        && (data.totalEstimatedCost is int || data.totalEstimatedCost is float) && data.totalEstimatedCost >= 0 && data.totalEstimatedCost <= 100000000
+        && (data.perPersonCost is int || data.perPersonCost is float) && data.perPersonCost >= 0 && data.perPersonCost <= 100000000
+        && (data.utilizationPercent is int || data.utilizationPercent is float) && data.utilizationPercent >= 0 && data.utilizationPercent <= 100000
+        && data.estimationSource in ['manual', 'ai', 'imported', 'hybrid']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatConversation(data, conversationId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'destinationContext', 'language', 'messages', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'destinationContext', 'linkedTripId', 'language', 'messages', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == conversationId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.destinationContext is string && data.destinationContext.size() >= 1 && data.destinationContext.size() <= 160
+        && (!('linkedTripId' in data) || (data.linkedTripId is string && data.linkedTripId.size() <= 128))
+        && data.language in ['English', 'Kannada', 'Hindi', 'Tamil', 'Telugu']
+        && data.messages is list && data.messages.size() <= 100 && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAtIso is string && data.createdAtIso.size() >= 8 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 8 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookingCategory(cat) {
+      return cat in ['flights', 'hotels', 'trains', 'buses', 'activities', 'local_transport'];
+    }
+
+    function isValidSavedBooking(data, bookingId) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'providerName', 'optionName', 'destination', 'details', 'travelInfo', 'bookingUrl', 'sourceType', 'currency', 'savedAtIso', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'category', 'providerName', 'optionName', 'destination', 'origin', 'details', 'travelInfo', 'estimatedCostNote', 'bookingUrl', 'sourceType', 'currency', 'savedAtIso', 'createdAt'])
+        && data.id is string && data.id == bookingId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && isValidBookingCategory(data.category)
+        && data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 120
+        && data.optionName is string && data.optionName.size() >= 1 && data.optionName.size() <= 160
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('origin' in data) || (data.origin is string && data.origin.size() <= 120))
+        && data.details is string && data.details.size() <= 500
+        && data.travelInfo is string && data.travelInfo.size() <= 300
+        && (!('estimatedCostNote' in data) || (data.estimatedCostNote is string && data.estimatedCostNote.size() <= 160))
+        && data.bookingUrl is string && data.bookingUrl.size() >= 10 && data.bookingUrl.size() <= 500 && data.bookingUrl.matches('^https://.*')
+        && data.sourceType in ['recommendation', 'external_search']
+        && isValidCurrency(data.currency)
+        && data.savedAtIso is string && data.savedAtIso.size() >= 8 && data.savedAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBookingSearch(data, searchId) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'destination', 'travelers', 'budgetMax', 'currency', 'searchedAtIso', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'category', 'origin', 'destination', 'departureDate', 'returnDate', 'checkInDate', 'checkOutDate', 'preferredDate', 'travelers', 'rooms', 'travelClass', 'activityCategory', 'budgetMax', 'currency', 'linkedTripTitle', 'searchedAtIso', 'createdAt'])
+        && data.id is string && data.id == searchId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && isValidBookingCategory(data.category)
+        && (!('origin' in data) || (data.origin is string && data.origin.size() <= 120))
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('departureDate' in data) || (data.departureDate is string && data.departureDate.size() <= 32))
+        && (!('returnDate' in data) || (data.returnDate is string && data.returnDate.size() <= 32))
+        && (!('checkInDate' in data) || (data.checkInDate is string && data.checkInDate.size() <= 32))
+        && (!('checkOutDate' in data) || (data.checkOutDate is string && data.checkOutDate.size() <= 32))
+        && (!('preferredDate' in data) || (data.preferredDate is string && data.preferredDate.size() <= 32))
+        && data.travelers is int && data.travelers >= 1 && data.travelers <= 50
+        && (!('rooms' in data) || (data.rooms is int && data.rooms >= 1 && data.rooms <= 20))
+        && (!('travelClass' in data) || (data.travelClass is string && data.travelClass.size() <= 80))
+        && (!('activityCategory' in data) || (data.activityCategory is string && data.activityCategory.size() <= 80))
+        && (data.budgetMax is int || data.budgetMax is float) && data.budgetMax >= 0 && data.budgetMax <= 10000000
+        && isValidCurrency(data.currency)
+        && (!('linkedTripTitle' in data) || (data.linkedTripTitle is string && data.linkedTripTitle.size() <= 160))
+        && data.searchedAtIso is string && data.searchedAtIso.size() >= 8 && data.searchedAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTravelPartnerProfile(data, profileId) {
+      return data.keys().hasAll(['id', 'userId', 'displayName', 'homeCity', 'preferredDestinations', 'travelInterests', 'preferredTravelStyle', 'budgetMin', 'budgetMax', 'currency', 'preferredGroupSize', 'languagesSpoken', 'shortBio', 'isDiscoverable', 'isVerifiedProfile', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'displayName', 'photoUrl', 'age', 'homeCity', 'preferredDestinations', 'travelInterests', 'preferredTravelStyle', 'budgetMin', 'budgetMax', 'currency', 'preferredStartDate', 'preferredEndDate', 'preferredGroupSize', 'languagesSpoken', 'shortBio', 'isDiscoverable', 'isVerifiedProfile', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == profileId && isValidId(data.id)
+        && data.userId is string && data.userId == profileId && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 400 && (data.photoUrl == '' || data.photoUrl.matches('^https://.*') || data.photoUrl.matches('^/src/assets/images/.*'))))
+        && (!('age' in data) || (data.age is int && data.age >= 18 && data.age <= 110))
+        && data.homeCity is string && data.homeCity.size() >= 2 && data.homeCity.size() <= 120
+        && data.preferredDestinations is list && data.preferredDestinations.size() >= 1 && data.preferredDestinations.size() <= 12 && data.preferredDestinations[0] is string
+        && data.travelInterests is list && data.travelInterests.size() >= 1 && data.travelInterests.size() <= 15 && data.travelInterests[0] is string
+        && data.preferredTravelStyle in ['balanced', 'luxury', 'backpacker', 'adventure', 'cultural']
+        && (data.budgetMin is int || data.budgetMin is float) && data.budgetMin >= 0 && data.budgetMin <= 10000000
+        && (data.budgetMax is int || data.budgetMax is float) && data.budgetMax > 0 && data.budgetMax <= 10000000 && data.budgetMax >= data.budgetMin
+        && isValidCurrency(data.currency)
+        && (!('preferredStartDate' in data) || (data.preferredStartDate is string && data.preferredStartDate.size() <= 32))
+        && (!('preferredEndDate' in data) || (data.preferredEndDate is string && data.preferredEndDate.size() <= 32))
+        && data.preferredGroupSize in ['Solo Companion (2 total)', 'Small Group (3-4)', 'Medium Group (5-8)', 'Flexible']
+        && data.languagesSpoken is list && data.languagesSpoken.size() >= 1 && data.languagesSpoken.size() <= 12 && data.languagesSpoken[0] is string
+        && data.shortBio is string && data.shortBio.size() >= 10 && data.shortBio.size() <= 600
+        && data.isDiscoverable is bool
+        && data.isVerifiedProfile is bool
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 8 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerConnection(data, connectionId) {
+      return data.keys().hasAll(['id', 'participantUids', 'senderUid', 'senderName', 'recipientUid', 'recipientName', 'destination', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'participantUids', 'senderUid', 'senderName', 'senderHomeCity', 'senderPhotoUrl', 'recipientUid', 'recipientName', 'recipientHomeCity', 'recipientPhotoUrl', 'destination', 'introMessage', 'status', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == connectionId && isValidId(data.id)
+        && data.participantUids is list && data.participantUids.size() == 2 && data.participantUids[0] is string && data.participantUids[1] is string
+        && data.senderUid is string && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && (!('senderHomeCity' in data) || (data.senderHomeCity is string && data.senderHomeCity.size() <= 120))
+        && (!('senderPhotoUrl' in data) || (data.senderPhotoUrl is string && data.senderPhotoUrl.size() <= 400))
+        && data.recipientUid is string && isValidId(data.recipientUid)
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && (!('recipientHomeCity' in data) || (data.recipientHomeCity is string && data.recipientHomeCity.size() <= 120))
+        && (!('recipientPhotoUrl' in data) || (data.recipientPhotoUrl is string && data.recipientPhotoUrl.size() <= 400))
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && (!('introMessage' in data) || (data.introMessage is string && data.introMessage.size() <= 400))
+        && data.status in ['pending', 'accepted', 'rejected', 'cancelled']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 8 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 8 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTravelPartnerGroup(data, groupId) {
+      return data.keys().hasAll(['id', 'creatorUid', 'creatorName', 'groupName', 'destination', 'startDate', 'endDate', 'maxGroupSize', 'description', 'memberUids', 'invitedUids', 'members', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'creatorUid', 'creatorName', 'groupName', 'destination', 'startDate', 'endDate', 'maxGroupSize', 'description', 'memberUids', 'invitedUids', 'members', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == groupId && isValidId(data.id)
+        && data.creatorUid is string && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 120
+        && data.groupName is string && data.groupName.size() >= 3 && data.groupName.size() <= 140
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 120
+        && data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 32
+        && data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 32
+        && data.maxGroupSize is int && data.maxGroupSize >= 2 && data.maxGroupSize <= 20
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 600
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 20 && data.memberUids[0] is string
+        && data.invitedUids is list && data.invitedUids.size() <= 40 && (data.invitedUids.size() == 0 || data.invitedUids[0] is string)
+        && data.members is list && data.members.size() >= 1 && data.members.size() <= 20 && data.members[0] is map
+        && data.memberUids.size() <= data.maxGroupSize
+        && data.members.size() <= data.maxGroupSize
+        && data.createdAtIso is string && data.createdAtIso.size() >= 8 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 8 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isAcceptedPartnerConnection(connectionId) {
+      return isSignedIn()
+        && isValidId(connectionId)
+        && exists(/databases/$(database)/documents/partnerConnections/$(connectionId))
+        && get(/databases/$(database)/documents/partnerConnections/$(connectionId)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/partnerConnections/$(connectionId)).data.participantUids;
+    }
+
+    function isValidPartnerChatThread(data, threadId) {
+      return data.keys().hasAll(['id', 'connectionId', 'participantUids', 'participantNames', 'lastMessageText', 'lastMessageAtIso', 'lastMessageSenderUid', 'lastReadAtByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'connectionId', 'participantUids', 'participantNames', 'lastMessageText', 'lastMessageAtIso', 'lastMessageSenderUid', 'lastReadAtByUid', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == threadId && isValidId(data.id)
+        && data.connectionId is string && isValidId(data.connectionId)
+        && data.participantUids is list && data.participantUids.size() == 2 && data.participantUids[0] is string && data.participantUids[1] is string
+        && data.participantNames is map
+        && data.lastMessageText is string && data.lastMessageText.size() <= 300
+        && data.lastMessageAtIso is string && data.lastMessageAtIso.size() <= 40
+        && data.lastMessageSenderUid is string && data.lastMessageSenderUid.size() <= 128
+        && data.lastReadAtByUid is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerChatMessage(data, messageId) {
+      return data.keys().hasAll(['id', 'threadId', 'connectionId', 'participantUids', 'senderUid', 'senderName', 'text', 'sentAtIso', 'createdAt'])
+        && data.keys().hasOnly(['id', 'threadId', 'connectionId', 'participantUids', 'senderUid', 'senderName', 'text', 'sentAtIso', 'createdAt'])
+        && data.id is string && data.id == messageId && isValidId(data.id)
+        && data.threadId is string && isValidId(data.threadId)
+        && data.connectionId is string && isValidId(data.connectionId)
+        && data.participantUids is list && data.participantUids.size() == 2 && data.participantUids[0] is string && data.participantUids[1] is string
+        && data.senderUid is string && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1200
+        && data.sentAtIso is string && data.sentAtIso.size() >= 8 && data.sentAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPartnerSafetyAction(data, actionId) {
+      return data.keys().hasAll(['id', 'actorUid', 'targetUid', 'targetName', 'actionType', 'reason', 'createdAtIso', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'targetUid', 'targetName', 'actionType', 'reason', 'details', 'createdAtIso', 'createdAt'])
+        && data.id is string && data.id == actionId && isValidId(data.id)
+        && data.actorUid is string && isValidId(data.actorUid)
+        && data.targetUid is string && isValidId(data.targetUid)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 120
+        && data.actionType in ['block', 'report']
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 160
+        && (!('details' in data) || (data.details is string && data.details.size() <= 600))
+        && data.createdAtIso is string && data.createdAtIso.size() >= 8 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // Health check document for connection verification
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Users collection (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'homeCity', 'preferredCurrency', 'travelStyle', 'dietaryNotes', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Trips collection
+    match /trips/{tripId} {
+      allow get: if isValidId(tripId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(tripId)
+        && isValidTrip(incoming(), tripId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(tripId)
+        && isValidTrip(incoming(), tripId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().status != 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'endingLocation', 'resolvedDestination', 'correctionNote', 'startDate', 'endDate', 'travelers', 'budget', 'currency', 'status', 'travelCategory', 'transportationPreference', 'interests', 'days', 'tripSummary', 'destinationOverview', 'accommodationSummary', 'transportSummary', 'transportationRecommendations', 'accommodationSuggestions', 'travelTips', 'budgetBreakdown', 'isOfflineCached', 'updatedAt']))
+          || (existing().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['isOfflineCached', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isValidId(tripId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Expense groups collection
+    match /expenseGroups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn() && (existing().ownerId == request.auth.uid || ('memberUids' in existing() && request.auth.uid in existing().memberUids) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || ('memberUids' in resource.data && request.auth.uid in resource.data.memberUids) || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidExpenseGroup(incoming(), groupId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidExpenseGroup(incoming(), groupId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'destination', 'startDate', 'endDate', 'currency', 'linkedTripId', 'linkedTripTitle', 'estimatedBudget', 'inviteCode', 'memberUids', 'members', 'expenses', 'settlements', 'updatedAt']);
+      allow delete: if isValidId(groupId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Group members collection (Master Gate on parent expenseGroup)
+    match /groupMembers/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (existing().ownerId == request.auth.uid || isGroupAuthorized(existing().groupId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(memberId)
+        && isValidGroupMemberRecord(incoming(), memberId)
+        && incoming().ownerId == request.auth.uid
+        && isGroupAuthorized(incoming().groupId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(memberId)
+        && isValidGroupMemberRecord(incoming(), memberId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().groupId == existing().groupId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'updatedAt']);
+      allow delete: if isValidId(memberId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Group expenses collection (Master Gate on parent expenseGroup)
+    match /groupExpenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isSignedIn() && (existing().ownerId == request.auth.uid || isGroupAuthorized(existing().groupId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidGroupExpenseRecord(incoming(), expenseId)
+        && incoming().ownerId == request.auth.uid
+        && isGroupAuthorized(incoming().groupId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(expenseId)
+        && isValidGroupExpenseRecord(incoming(), expenseId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().groupId == existing().groupId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'currency', 'paidById', 'date', 'splitMode', 'participantIds', 'updatedAt']);
+      allow delete: if isValidId(expenseId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Group settlements collection (Master Gate on parent expenseGroup)
+    match /groupSettlements/{settlementId} {
+      allow get: if isValidId(settlementId) && isSignedIn() && (existing().ownerId == request.auth.uid || isGroupAuthorized(existing().groupId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(settlementId)
+        && isValidGroupSettlementRecord(incoming(), settlementId)
+        && incoming().ownerId == request.auth.uid
+        && isGroupAuthorized(incoming().groupId)
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(settlementId)
+        && isValidGroupSettlementRecord(incoming(), settlementId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().groupId == existing().groupId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidDate']);
+      allow delete: if isValidId(settlementId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Group invitations collection (Owner managed, active invite readable by signed-in user)
+    match /groupInvitations/{inviteId} {
+      allow get: if isValidId(inviteId) && isSignedIn() && (existing().ownerId == request.auth.uid || existing().status == 'active' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidGroupInvitationRecord(incoming(), inviteId)
+        && incoming().ownerId == request.auth.uid
+        && isGroupAuthorized(incoming().groupId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(inviteId)
+        && isValidGroupInvitationRecord(incoming(), inviteId)
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().groupId == existing().groupId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'status', 'updatedAt']);
+      allow delete: if isValidId(inviteId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Saved destinations collection
+    match /savedDestinations/{savedId} {
+      allow get: if isValidId(savedId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(savedId)
+        && isValidSavedDestination(incoming(), savedId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(savedId)
+        && isValidSavedDestination(incoming(), savedId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+      allow delete: if isValidId(savedId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Trusted emergency contacts collection
+    match /trustedContacts/{contactId} {
+      allow get: if isValidId(contactId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(contactId)
+        && isValidTrustedContact(incoming(), contactId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(contactId)
+        && isValidTrustedContact(incoming(), contactId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relationship', 'phone', 'email']);
+      allow delete: if isValidId(contactId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Partner match requests collection
+    match /partnerRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidPartnerRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidPartnerRequest(incoming(), requestId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'message', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Admin announcements collection
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if resource.data.severity in ['info', 'advisory', 'alert'];
+      allow create: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming(), announcementId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming(), announcementId)
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'destination', 'severity', 'body', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // Saved expense predictor budgets collection
+    match /savedBudgets/{budgetId} {
+      allow get: if isValidId(budgetId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(budgetId)
+        && isValidSavedBudget(incoming(), budgetId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(budgetId)
+        && isValidSavedBudget(incoming(), budgetId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'origin', 'destination', 'startDate', 'endDate', 'days', 'travelers', 'rooms', 'currency', 'availableBudget', 'categories', 'customExpenses', 'importedTripId', 'importedTripTitle', 'totalEstimatedCost', 'perPersonCost', 'utilizationPercent', 'estimationSource', 'notes', 'updatedAt']);
+      allow delete: if isValidId(budgetId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // AI Tourist Assistant conversation history collection
+    match /chatConversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidChatConversation(incoming(), conversationId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(conversationId)
+        && isValidChatConversation(incoming(), conversationId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'destinationContext', 'linkedTripId', 'language', 'messages', 'updatedAtIso', 'updatedAt']);
+      allow delete: if isValidId(conversationId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Saved booking options collection
+    match /savedBookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidSavedBooking(incoming(), bookingId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(bookingId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Booking search history collection
+    match /bookingSearches/{searchId} {
+      allow get: if isValidId(searchId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(searchId)
+        && isValidBookingSearch(incoming(), searchId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(searchId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Travel Partner Profiles (no private email/phone PII)
+    match /travelPartnerProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && (existing().isDiscoverable == true || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isDiscoverable == true || resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidTravelPartnerProfile(incoming(), profileId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(profileId)
+        && isValidTravelPartnerProfile(incoming(), profileId)
+        && (existing().userId == request.auth.uid || isAdmin())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(profileId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Two-way Partner Connection Requests
+    match /partnerConnections/{connectionId} {
+      allow get: if isValidId(connectionId) && isSignedIn() && (request.auth.uid in existing().participantUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participantUids || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(connectionId)
+        && isValidPartnerConnection(incoming(), connectionId)
+        && incoming().senderUid == request.auth.uid
+        && incoming().recipientUid != request.auth.uid
+        && incoming().senderUid in incoming().participantUids
+        && incoming().recipientUid in incoming().participantUids
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(connectionId)
+        && isValidPartnerConnection(incoming(), connectionId)
+        && incoming().participantUids == existing().participantUids
+        && incoming().senderUid == existing().senderUid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'introMessage', 'updatedAtIso', 'updatedAt'])
+        && (
+          (request.auth.uid == existing().recipientUid && existing().status == 'pending' && incoming().status in ['accepted', 'rejected'])
+          || (request.auth.uid == existing().senderUid && existing().status == 'pending' && incoming().status == 'cancelled')
+          || (request.auth.uid == existing().senderUid && existing().status in ['cancelled', 'rejected'] && incoming().status == 'pending')
+          || isAdmin()
+        );
+      allow delete: if isValidId(connectionId) && isVerifiedUser() && (request.auth.uid in existing().participantUids || isAdmin());
+    }
+
+    // Travel Companion Groups (strict maxGroupSize capacity enforcement)
+    match /travelGroups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn() && (request.auth.uid in existing().memberUids || request.auth.uid in existing().invitedUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids || request.auth.uid in resource.data.invitedUids || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidTravelPartnerGroup(incoming(), groupId)
+        && incoming().creatorUid == request.auth.uid
+        && request.auth.uid in incoming().memberUids
+        && incoming().memberUids.size() <= incoming().maxGroupSize
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(groupId)
+        && isValidTravelPartnerGroup(incoming(), groupId)
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().memberUids.size() <= incoming().maxGroupSize
+        && (
+          (existing().creatorUid == request.auth.uid && existing().creatorUid in incoming().memberUids)
+          || (
+            request.auth.uid in existing().invitedUids
+            && !(request.auth.uid in existing().memberUids)
+            && existing().memberUids.size() < existing().maxGroupSize
+            && incoming().memberUids.hasAll(existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().maxGroupSize == existing().maxGroupSize
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'invitedUids', 'updatedAtIso', 'updatedAt'])
+          )
+          || (
+            request.auth.uid in existing().memberUids
+            && request.auth.uid != existing().creatorUid
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && incoming().maxGroupSize == existing().maxGroupSize
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'members', 'updatedAtIso', 'updatedAt'])
+          )
+          || isAdmin()
+        );
+      allow delete: if isValidId(groupId) && isVerifiedUser() && (existing().creatorUid == request.auth.uid || isAdmin());
+    }
+
+    // Real-Time Partner Chat Threads (Master Gate: accepted connection required)
+    match /partnerThreads/{threadId} {
+      allow get: if isValidId(threadId) && isSignedIn() && (request.auth.uid in existing().participantUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participantUids || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(threadId)
+        && isValidPartnerChatThread(incoming(), threadId)
+        && isAcceptedPartnerConnection(incoming().connectionId)
+        && request.auth.uid in incoming().participantUids
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(threadId)
+        && isValidPartnerChatThread(incoming(), threadId)
+        && isAcceptedPartnerConnection(existing().connectionId)
+        && request.auth.uid in existing().participantUids
+        && incoming().connectionId == existing().connectionId
+        && incoming().participantUids == existing().participantUids
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageAtIso', 'lastMessageSenderUid', 'lastReadAtByUid', 'participantNames', 'updatedAt']);
+      allow delete: if isValidId(threadId) && isVerifiedUser() && (request.auth.uid in existing().participantUids || isAdmin());
+    }
+
+    // Real-Time Partner Chat Messages (Master Gate: accepted connection required)
+    match /partnerMessages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (request.auth.uid in existing().participantUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participantUids || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && isValidPartnerChatMessage(incoming(), messageId)
+        && isAcceptedPartnerConnection(incoming().connectionId)
+        && incoming().senderUid == request.auth.uid
+        && request.auth.uid in incoming().participantUids
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isVerifiedUser() && (existing().senderUid == request.auth.uid || isAdmin());
+    }
+
+    // Partner Safety Actions (Block / Report scoped to actor)
+    match /partnerSafetyActions/{actionId} {
+      allow get: if isValidId(actionId) && isSignedIn() && (existing().actorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.actorUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(actionId)
+        && isValidPartnerSafetyAction(incoming(), actionId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().targetUid != request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(actionId) && isVerifiedUser() && (existing().actorUid == request.auth.uid || isAdmin());
+    }
+  }
+}
